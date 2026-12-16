@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>포트폴리오 OOP 확인 테스트</title>
+  <style>
+    body { font-family: sans-serif; max-width: 960px; margin: 30px auto; padding: 0 20px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f5f5f5; }
+    .pass { color: #1a7f37; font-weight: bold; }
+    .fail { color: #cf222e; font-weight: bold; }
+    #summary { font-size: 18px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <h1>확인 테스트</h1>
+  <p>이 페이지를 열면 자동으로 테스트가 실행됩니다. 각 행: 분류 · 입력/요청 조건 · 예상 결과 · 실제 결과.</p>
+  <p id="summary"></p>
+  <table>
+    <thead><tr><th>#</th><th>분류</th><th>입력·요청 조건</th><th>예상 결과</th><th>실제 결과</th><th>판정</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+
+  <script src="js/Project.js"></script>
+  <script src="js/ProjectCatalog.js"></script>
+  <script src="js/ProjectFilter.js"></script>
+  <script src="js/ProjectView.js"></script>
+  <script src="js/projects-data.js"></script>
+  <script>
+    const rows = [];
+    function check(category, condition, expected, fn) {
+      let actual, ok;
+      try {
+        const r = fn();
+        actual = r.actual;
+        ok = r.ok;
+      } catch (e) {
+        actual = "예상치 못한 오류: " + e.message;
+        ok = false;
+      }
+      rows.push({ category, condition, expected, actual, ok });
+    }
+    function freshCatalog() {
+      const c = new ProjectCatalog();
+      PROJECT_DATA.forEach((d) => c.add(new Project(d)));
+      return c;
+    }
+    function titles(list) { return list.map((p) => p.title).join(", ") || "(없음)"; }
+
+    // 1. 정상: 데이터 등록
+    check("정상 동작", "PROJECT_DATA 3개를 등록", "3개 등록", () => {
+      const c = freshCatalog();
+      return { actual: `${c.size}개 등록`, ok: c.size === 3 };
+    });
+
+    // 2. 정상: 태그 필터
+    check("정상 동작", '태그 "Python" 선택', "exchange-compass만 표시", () => {
+      const f = new ProjectFilter(freshCatalog());
+      f.selectTag("Python");
+      const r = f.getResults();
+      return { actual: titles(r), ok: r.length === 1 && r[0].title === "exchange-compass" };
+    });
+
+    // 3. 정상: 태그 + 검색어 함께 적용
+    check("정상 동작", '태그 "HTML" + 검색어 "OOP"', "Portfolio OOP 개선만 표시", () => {
+      const f = new ProjectFilter(freshCatalog());
+      f.selectTag("HTML");
+      f.setKeyword("oop");
+      const r = f.getResults();
+      return { actual: titles(r), ok: r.length === 1 && r[0].title === "Portfolio OOP 개선" };
+    });
+
+    // 4. 예외: 빈 제목
+    check("예외(필수 정보 누락)", '제목이 "   "(공백)인 프로젝트 생성', "생성 거부(오류), 목록 개수 그대로", () => {
+      const c = freshCatalog();
+      try {
+        c.add(new Project({ title: "   ", tags: ["Java"] }));
+        return { actual: "생성됨", ok: false };
+      } catch (e) {
+        return { actual: `거부: ${e.message} / 목록 ${c.size}개`, ok: c.size === 3 };
+      }
+    });
+
+    // 5. 예외: 태그 없음
+    check("예외(필수 정보 누락)", "태그가 빈 배열인 프로젝트 생성", "생성 거부(오류)", () => {
+      try {
+        new Project({ title: "태그 없는 프로젝트", tags: [] });
+        return { actual: "생성됨", ok: false };
+      } catch (e) {
+        return { actual: "거부: " + e.message, ok: true };
+      }
+    });
+
+    // 6. 예외: 중복 제목
+    check("예외(잘못된 요청)", '이미 있는 "exchange-compass"를 다시 등록', "등록 거부, 목록 3개 유지", () => {
+      const c = freshCatalog();
+      try {
+        c.add(new Project({ title: "Exchange-Compass", tags: ["Python"] }));
+        return { actual: "등록됨", ok: false };
+      } catch (e) {
+        return { actual: `거부: ${e.message} / 목록 ${c.size}개`, ok: c.size === 3 };
+      }
+    });
+
+    // 7. 예외 + 상태 유지: 존재하지 않는 태그
+    check("예외 + 상태 유지", '"Python" 선택 후, 없는 태그 "Rust" 선택 요청', '요청 거부, 선택 태그는 "Python" 유지', () => {
+      const f = new ProjectFilter(freshCatalog());
+      f.selectTag("Python");
+      const accepted = f.selectTag("Rust");
+      return {
+        actual: `selectTag 반환값 ${accepted}, 현재 태그 "${f.selectedTag}", 결과 ${titles(f.getResults())}`,
+        ok: accepted === false && f.selectedTag === "Python" && f.getResults().length === 1,
+      };
+    });
+
+    // 8. 경계: 검색 결과 없음 + 화면 안내 문구
+    check("경계(결과 없음)", '검색어 "zzz" 입력', "결과 0개, 화면에 안내 문구 표시", () => {
+      const c = freshCatalog();
+      const f = new ProjectFilter(c);
+      f.setKeyword("zzz");
+      const r = f.getResults();
+      const listEl = document.createElement("div");
+      const view = new ProjectView({ listEl, tagBarEl: document.createElement("div"), countEl: document.createElement("p") });
+      view.renderProjects(r, c.size);
+      const msg = listEl.textContent;
+      return { actual: `결과 ${r.length}개 / 화면: "${msg}"`, ok: r.length === 0 && msg.includes("없습니다") };
+    });
+
+    // 9. 상태 유지: 조건 해제 시 원래 목록
+    check("상태 유지(조건 해제)", '"Python" + "zzz" 적용 후 clear()', "전체 3개 다시 표시", () => {
+      const f = new ProjectFilter(freshCatalog());
+      f.selectTag("Python");
+      f.setKeyword("zzz");
+      f.clear();
+      const r = f.getResults();
+      return { actual: `${r.length}개: ${titles(r)}`, ok: r.length === 3 };
+    });
+
+    // 10. 상태 유지: 원본 보호
+    check("상태 유지(원본 보호)", "getAll() 배열을 비우고, project.tags 배열에 값 추가", "Catalog는 3개 유지, 프로젝트 태그도 그대로", () => {
+      const c = freshCatalog();
+      const list = c.getAll();
+      list.length = 0;
+      const p = c.getAll()[0];
+      p.tags.push("해킹");
+      return {
+        actual: `Catalog ${c.size}개, 첫 프로젝트 태그: ${p.tags.join(", ")}`,
+        ok: c.size === 3 && !p.hasTag("해킹"),
+      };
+    });
+
+    // 11. 상태 유지: 필터 후에도 원본 그대로
+    check("상태 유지(원본 보호)", '"Python" 필터 적용 후 Catalog 확인', "Catalog는 3개 그대로", () => {
+      const c = freshCatalog();
+      const f = new ProjectFilter(c);
+      f.selectTag("Python");
+      f.getResults();
+      return { actual: `Catalog ${c.size}개`, ok: c.size === 3 };
+    });
+
+    // 12. 확장: 새 프로젝트 + 새 태그 추가
+    check("확장(새 항목 추가)", '새 프로젝트 {title:"Java 콘솔 게임", tags:["Java"]} 추가 후 "Java" 선택', '"Java" 태그가 생기고 새 프로젝트만 표시', () => {
+      const c = freshCatalog();
+      c.add(new Project({ title: "Java 콘솔 게임", tags: ["Java"] }));
+      const f = new ProjectFilter(c);
+      const accepted = f.selectTag("Java");
+      const r = f.getResults();
+      return {
+        actual: `태그 목록에 Java ${c.getAllTags().includes("Java") ? "있음" : "없음"}, 결과: ${titles(r)}`,
+        ok: accepted && r.length === 1 && r[0].title === "Java 콘솔 게임",
+      };
+    });
+
+    // 결과 출력
+    const tbody = document.getElementById("results");
+    rows.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      [i + 1, r.category, r.condition, r.expected, r.actual].forEach((v) => {
+        const td = document.createElement("td");
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      const td = document.createElement("td");
+      td.className = r.ok ? "pass" : "fail";
+      td.textContent = r.ok ? "통과" : "실패";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+    const passed = rows.filter((r) => r.ok).length;
+    document.getElementById("summary").textContent = `총 ${rows.length}개 중 ${passed}개 통과`;
+  </script>
+</body>
+</html>
