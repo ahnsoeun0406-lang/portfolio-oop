@@ -77,9 +77,19 @@ Filter는 원본 목록을 직접 갖지 않고 Catalog에 **요청**하고, 각
 3. 검색창에 `zzz` 입력 → "조건에 맞는 프로젝트가 없습니다" 표시
 4. "조건 초기화" 클릭 → 검색창이 비고 3개 모두 표시
 
-<!-- 스크린샷: tests.html 결과 화면, 위 1~4 단계 화면 캡처를 images/ 폴더에 넣고 여기에 연결 -->
+**확인 화면** (GitHub Pages에서 직접 실행해 캡처)
 
-**유지된 동작 (리팩터링 전후 비교)**: 이름·소개·Skills·Contact 내용과 프로젝트 카드의 정보(제목, 태그, 설명, 링크)는 이전과 같습니다.
+| 테스트 결과 (12/12 통과) | 1. `#Python` 선택 → 1 / 3개 |
+|---|---|
+| ![](screenshots/tests-result.png) | ![](screenshots/filter-python.png) |
+| **3. 검색어 `zzz` → 결과 없음 안내** | **4. 조건 초기화 → 3 / 3개** |
+| ![](screenshots/search-empty.png) | ![](screenshots/reset.png) |
+
+개선 전 화면 (`before/index.html`): 프로젝트가 HTML에 직접 작성되어 있고 검색·필터가 없음
+
+![](screenshots/before.png)
+
+**유지된 동작 (리팩터링 전후 비교)**: 이름·About Me·Contact 내용과 프로젝트 카드의 정보(제목, 태그, 설명, 링크)는 이전과 같습니다. Skills에는 이번에 사용한 JavaScript를 추가하고 C를 뺐으며, Projects에 이번 과제(Portfolio OOP 개선)를 추가했습니다.
 
 ## 7. 다른 방법과 비교 (이점·비용·한계)
 - **이점**: 새 프로젝트는 데이터 한 줄로 추가되고, 규칙 위반은 자동으로 걸러집니다. 표시 방식 변경과 검색 로직 변경이 서로 영향을 주지 않습니다.
